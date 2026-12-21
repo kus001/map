@@ -1,5 +1,5 @@
 import Ontario511Layer from "./Ontario511Layer.jsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Circle,
   CircleMarker,
@@ -268,20 +268,20 @@ function MapCameraSync({ onCameraChange, registerCameraGetter }) {
   const map = useMap();
   const callback = useRef(onCameraChange);
   useEffect(() => { callback.current = onCameraChange; }, [onCameraChange]);
-  const readCamera = () => {
+  const readCamera = useCallback(() => {
     const center = map.getCenter();
     return { center: [center.lng, center.lat], zoom: map.getZoom(), pitch: 32, bearing: 0 };
-  };
+  }, [map]);
   useMapEvents({ moveend: () => callback.current?.(readCamera()) });
   useEffect(() => {
     callback.current?.(readCamera());
-  }, [map]);
+  }, [readCamera]);
   useEffect(() => {
     // The parent can read a fresh camera even in the middle of an animated
     // Leaflet pan/zoom; cleanup unregisters the getter on unmount.
     registerCameraGetter?.(readCamera);
     return () => registerCameraGetter?.(null);
-  }, [map, registerCameraGetter]);
+  }, [readCamera, registerCameraGetter]);
   return null;
 }
 
@@ -356,7 +356,7 @@ function InitialLocationCenter({ currentLocation, approxLocation, initialCamera,
   const moved = useRef(false);
   // read through a ref: a panel resize is handled by MapInsetEffect, re-centering here too would double-shift
   const insetsRef = useRef(insets);
-  insetsRef.current = insets;
+  useEffect(() => { insetsRef.current = insets; }, [insets]);
 
   useMapEvents({
     movestart() {
@@ -442,8 +442,9 @@ function MapEffects({
     }
 
     const bounds = L.latLngBounds(safeRouteCoordinates);
+    // the extra room on top keeps the pins clear of the map buttons
     map.flyToBounds(bounds, {
-      paddingTopLeft: [58 + insets.left, 58 + insets.top],
+      paddingTopLeft: [58 + insets.left, 80 + insets.top],
       paddingBottomRight: [58 + insets.right, 58 + insets.bottom],
       maxZoom: 16,
       animate: true,

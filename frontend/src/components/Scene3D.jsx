@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StopBoard } from "./MapView.jsx";
 import { vehicleSpecs } from "../utils/format.js";
 import { Info as Ontario511Info } from "./Ontario511Layer.jsx";
@@ -276,12 +276,13 @@ export default function Scene3D({
   const [buildingProblem, setBuildingProblem] = useState("");
   const [imageryProblem, setImageryProblem] = useState("");
   const ionToken = CESIUM_ION_TOKEN;
+  const tokenProblem = ionToken ? "" : "3D buildings and terrain aren't available right now.";
   const torontoUrl = TORONTO_TILES_ENV || TORONTO_I3S_ENV;
   const [popup, setPopup] = useState(null);
   const popupElement = useRef(null);
   const popupRef = useRef(null);
   const layersKey = enabledLayers.join("|");
-  popupRef.current = popup;
+  useLayoutEffect(() => { popupRef.current = popup; }, [popup]);
   const mode = displayedMode || data?.mode || "driving";
   const route = selectedRoute || data?.routes?.find(r => r.route_number === selectedRouteNumber) || data?.routes?.[0];
   const initialCameraRef = useRef(initialCamera || DEFAULT_CAMERA);
@@ -508,14 +509,13 @@ export default function Scene3D({
     context.terrainProviderReady = false;
     syncBuildings(context);
     if (!ionToken) {
-      setTerrainProblem("Cesium token required for 3D buildings and terrain.");
+      console.warn("Set VITE_CESIUM_ION_TOKEN to enable 3D terrain and buildings.");
       return;
     }
     let cancelled = false;
     let removeLoadListener = null;
     let removePostListener = null;
     let removeTerrainError = null;
-    setTerrainProblem("");
     (async () => {
       try {
         const provider = await C.CesiumTerrainProvider.fromIonAssetId(1, { requestVertexNormals: false });
@@ -568,10 +568,8 @@ export default function Scene3D({
     C.Ion.defaultAccessToken = ionToken || "";
     if (!ionToken) {
       if (context.osm) { viewer.scene.primitives.remove(context.osm); context.osm = null; }
-      setBuildingProblem("Add VITE_CESIUM_ION_TOKEN to frontend/.env to enable buildings.");
       return;
     }
-    setBuildingProblem("");
     (async () => {
       try {
         const previous = context.osm;
@@ -596,7 +594,6 @@ export default function Scene3D({
       }
     })();
     return () => { context.buildingGen++; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, ionToken]);
 
   // Toronto 2025 must be a real tiled city dataset supplied by the user/host.
@@ -643,7 +640,6 @@ export default function Scene3D({
       }
     })();
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, torontoUrl]);
 
   // Keep imagery matched to the user's selected basemap style.
@@ -1059,10 +1055,10 @@ export default function Scene3D({
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: darkMode ? "#101b27" : "#e2eef7" }}>
       <div ref={holder} style={{ position: "absolute", inset: 0 }} aria-label="Cesium 3D globe and Toronto building massing" />
       {/* Production UI: only loading, actionable errors, and contextual map interactions. */}
-      {(!ready || error || (ready && (terrainProblem || buildingProblem || imageryProblem))) && (
-        <div role={error || terrainProblem || buildingProblem || imageryProblem ? "alert" : "status"}
-          style={{ position: "absolute", right: 12, top: 14, zIndex: 490,
-            maxWidth: "min(320px, calc(100vw - 24px))", ...floatingStyles(darkMode) }}>
+      {(!ready || error || (ready && (tokenProblem || terrainProblem || buildingProblem || imageryProblem))) && (
+        <div role={error || tokenProblem || terrainProblem || buildingProblem || imageryProblem ? "alert" : "status"}
+          style={{ position: "absolute", right: 16, top: 72, zIndex: 490,
+            maxWidth: "min(320px, calc(100% - 84px))", ...floatingStyles(darkMode) }}>
           {error ? (
             <>
               <div>{error}</div>
@@ -1071,7 +1067,7 @@ export default function Scene3D({
           ) : !ready ? (
             <span>Loading 3D map…</span>
           ) : (
-            <span>{terrainProblem || buildingProblem || imageryProblem}</span>
+            <span>{tokenProblem || terrainProblem || buildingProblem || imageryProblem}</span>
           )}
         </div>
       )}

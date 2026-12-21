@@ -191,10 +191,12 @@ function recentSearch() {
     return [];
   }
 }
+// console.log("Recent searches: ", recentSearch);
 
 function savedFavs() {
   try {
     const raw = window.localStorage.getItem(FAV_LOCATIONS_KEY);
+    console.log("favs: ", raw);
     if (!raw) {
       return [];
     }
@@ -213,6 +215,8 @@ function savedFavs() {
     return [];
   }
 }
+
+console.log("Saved favs: ", savedFavs());
 
 function validSavedValue(value, allowed, fallback) {
   return allowed.has(value) ? value : fallback;
@@ -344,13 +348,6 @@ function impossibleTransitConnection(steps) {
 
   return null;
 }
-
-// what the map style button switches to from each style
-const NEXT_MAP_STYLE = {
-  street: { id: "satellite", label: "Satellite", Icon: MdSatelliteAlt },
-  satellite: { id: "hybrid", label: "Hybrid", Icon: IoLayers },
-  hybrid: { id: "street", label: "Street", Icon: MdMap },
-};
 
 const ZERO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -518,22 +515,6 @@ export default function App() {
     onTouchCancel: handleEndTouch,
   };
   const overlayRef = useRef(null);
-
-  // on phones the results start below the search form, so bring them into view after a search
-  const resultsRef = useRef(null);
-  const [resultsKey, setResultsKey] = useState(0);
-  const showResults = () => setResultsKey(key => key + 1);
-  useEffect(() => {
-    const panel = sidebarRef.current;
-    const results = resultsRef.current;
-    if (!resultsKey || !panel || !results || !window.matchMedia("(max-width: 760px)").matches) return;
-    const handleHeight = 26;
-    const top = panel.scrollTop + results.getBoundingClientRect().top
-      - panel.getBoundingClientRect().top - handleHeight;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    panel.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
-  }, [resultsKey]);
-
   const [measuredInsets, setMeasuredInsets] = useState(ZERO_INSETS);
   const savedPreferences = useMemo(() => loadPreferences(), []);
   const sharedRoute = useMemo(() => readSharedRoute(), []);
@@ -609,9 +590,7 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(
     () => savedPreferences.darkMode === true
   );
-  const [mapStyle, setMapStyle] = useState(() =>
-    validSavedValue(savedPreferences.mapStyle, VALID_MAP_STYLES, "satellite")
-  );
+  const [mapStyle, setMapStyle] = useState("satellite");
   const [threeD, setThreeD] = useState(false);
   const mapCamera = useRef(null);
   const twoDCameraGetter = useRef(null);
@@ -621,7 +600,7 @@ export default function App() {
   const leave3D = () => {
     // Read Cesium *before* it unmounts; moveEnd may not have fired yet if the
     // user changes modes while pinching or panning.
-    let camera;
+    let camera = null;
     try { camera = threeDCameraGetter.current?.() || threeDCamera.current; }
     catch (error) { console.warn("Unable to read 3D camera", error); camera = threeDCamera.current; }
     if (camera && Array.isArray(camera.center) && camera.center.length === 2 &&
@@ -647,8 +626,15 @@ export default function App() {
     catch { return; }
   }, [enabledLayers]);
 
-  const nextMapStyle = NEXT_MAP_STYLE[mapStyle];
-  const NextMapStyleIcon = nextMapStyle.Icon;
+  const mapStyles = () => {
+    if (mapStyle === "street") {
+      setMapStyle("satellite");
+    } else if (mapStyle === "satellite") {
+      setMapStyle("hybrid");
+    } else {
+      setMapStyle("street");
+    }
+  }
   const [timingMode, setTimingMode] = useState(() =>
     sharedRoute.timingMode ||
     validSavedValue(savedPreferences.timingMode, VALID_TIMING_MODES, "now")
@@ -664,7 +650,6 @@ export default function App() {
 
   const initialLocationRequested = useRef(false);
   const searchRequestId = useRef(0);
-  const sharedRoutePending = useRef(Boolean(sharedRoute.start && sharedRoute.destination));
   const routeAbortController = useRef(null);
   const alternativesAbortController = useRef(null);
   const navigationWatchId = useRef(null);
@@ -848,14 +833,12 @@ export default function App() {
     if (requestedUseCurrentLocation && !effectiveCurrentLocation) {
       setError(true);
       setStatus("Current location is not available yet.");
-      showResults();
       return;
     }
 
     if (!cleanStart || !cleanDestination) {
       setError(true);
       setStatus("Enter both locations.");
-      showResults();
       return;
     }
 
@@ -868,11 +851,9 @@ export default function App() {
     } catch (scheduleError) {
       setError(true);
       setStatus(scheduleError.message);
-      showResults();
       return;
     }
 
-    sharedRoutePending.current = false;
     const requestId = ++searchRequestId.current;
     routeAbortController.current?.abort();
     alternativesAbortController.current?.abort();
@@ -890,7 +871,6 @@ export default function App() {
     );
 
     const routeStartedMs = performance.now();
-    let addressQuestion = false;
     try {
       const routeRequest = {
           start: cleanStart,
@@ -944,7 +924,6 @@ export default function App() {
         if (issue?.options?.length) {
           const place = issue.field === "start" ? "starting point" : "destination";
           setAddressIssue(issue);
-          addressQuestion = true;
           throw new Error(
             issue.kind === "mismatch"
               ? `Check the street type for your ${place}.`
@@ -968,7 +947,6 @@ export default function App() {
       setData(requestedMode === "transit"
         ? { ...displayedResult, alternatives_loading: true }
         : displayedResult);
-      showResults();
 
       const newSearch = {
         start: requestedUseCurrentLocation ? "Current location" : requestedStart.trim(),
@@ -1133,8 +1111,6 @@ export default function App() {
       console.error("Route search failed:", routeError);
       setError(true);
       setStatus(routeError.message || "Something went wrong.");
-      // an address question is answered at the top of the form, everything else below it
-      if (!addressQuestion) showResults();
     } finally {
       if (requestId === searchRequestId.current) {
         if (routeAbortController.current === controller) {
@@ -1149,14 +1125,6 @@ export default function App() {
     searchRoutesRef.current = searchRoutes;
     startUsesCurrentLocationRef.current = startUsesCurrentLocation;
   });
-
-  // a shared link loads its route by itself; editing either box first cancels that
-  useEffect(() => {
-    if (!sharedRoutePending.current) return;
-    if (sharedUsesCurrentLocation && !currentLocation) return;
-    sharedRoutePending.current = false;
-    searchRoutesRef.current?.();
-  }, [currentLocation, sharedUsesCurrentLocation]);
 
   useEffect(() => {
     if (
@@ -1523,7 +1491,6 @@ export default function App() {
   ]);
 
   function handleStartChange(nextStart) {
-    sharedRoutePending.current = false;
     if (navigationActive) {
       stopNavigation({ quiet: true });
     }
@@ -1534,7 +1501,6 @@ export default function App() {
   }
 
   function handleDestinationChange(nextDestination) {
-    sharedRoutePending.current = false;
     if (navigationActive) {
       stopNavigation({ quiet: true });
     }
@@ -1829,7 +1795,6 @@ export default function App() {
   }
 
   function clearRoute() {
-    sharedRoutePending.current = false;
                                                                       
     searchRequestId.current += 1;
     transitLiveRequestId.current += 1;
@@ -2006,12 +1971,12 @@ export default function App() {
           ? "border-button-light bg-white text-charcoal hover:glass"
           : "border-button-light bg-white text-charcoal hover:text-white/90 hover:glass"
 
-  const smallButton = `rounded-lg border p-2 max-[760px]:p-2.5 transition hover:glass hover:-translate-y-px active:scale-90 ${
+  const smallButton = `rounded-lg border p-2 transition hover:glass hover:-translate-y-px active:scale-90 ${
     darkMode
       ? mapStyle === "hybrid"
         ? "border-button bg-hybrid-charcoal-light text-hybrid-purple-light" 
         : mapStyle === "satellite"
-          ? "border-button bg-charcoal-light text-green-light"
+          ? "border-button bg-charcoal-light text-green"
           : "border-button bg-charcoal-light text-blue-light"
       : mapStyle === "street"
         ? "border-button-light bg-white text-green-dark hover:glass"
@@ -2063,7 +2028,7 @@ export default function App() {
         }`}
       >
         {/* drag handle (phones): drag it, the header or the minimized nav panel; a tap toggles */}
-        <div className="sticky top-0 z-10 hidden shrink-0 touch-none justify-center bg-inherit pt-1.5 max-[760px]:flex" {...panelDragHandlers}>
+        <div className="hidden touch-none justify-center pt-1.5 max-[760px]:flex" {...panelDragHandlers}>
           <button
             type="button"
             onClick={() => setPanelSnap(value => (value === "mid" ? "min" : "mid"))}
@@ -2089,7 +2054,7 @@ export default function App() {
                 ? mapStyle === "hybrid" 
                   ? "text-hybrid-purple-light hover:text-hybrid-purple-dark"
                   : mapStyle === "satellite"
-                    ? "text-green-light hover:text-green"
+                    ? "text-green hover:text-green-dark"
                     : "text-blue-light hover:text-blue" 
                 : "text-green hover:text-green-dark"
               }`}
@@ -2216,7 +2181,6 @@ export default function App() {
         </div>
 
         <RoutePanel
-          panelRef={resultsRef}
           data={data}
           selectedRoute={selectedRoute}
           selectedRouteNumber={selectedRouteNumber}
@@ -2318,8 +2282,6 @@ export default function App() {
           type="button"
           onClick={() => setDarkMode(value => !value)}
           title="Toggle dark mode"
-          aria-label="Toggle dark mode"
-          aria-pressed={darkMode}
           className={`absolute top-15 z-[499] ${leftEdge} ${smallButton}`}
         >
           {darkMode ? <PiSunFill /> : <TbMoonStars />}
@@ -2403,20 +2365,59 @@ export default function App() {
           </div>
         )}
 
+        <div
+          style={viewInsets.bottom > 0 ? { bottom: viewInsets.bottom + 12 } : undefined}
+          className={`absolute ${viewInsets.bottom > 0 ? "" : "bottom-7"} right-15 z-[500] flex gap-1 rounded-xl border p-1 shadow-lg backdrop-blur ${controlSurface}`}>
+          {/* <button type="button" onClick={() => {
+            if (threeD) leave3D();
+            else {
+              // Leaflet may still be animating a zoom or pan. Capture its
+              // *current* centre/zoom before hiding it, not its last moveend.
+              let camera = null;
+              try { camera = twoDCameraGetter.current?.(); }
+              catch (error) { console.warn("Unable to read 2D camera", error); }
+              if (camera && Array.isArray(camera.center) && camera.center.length === 2 &&
+                  camera.center.every(Number.isFinite) && Number.isFinite(camera.zoom)) {
+                mapCamera.current = camera;
+              }
+              threeDCamera.current = null;
+              setReturn2DCamera(null);
+              setThreeD(true);
+            }
+          }}
+            aria-pressed={threeD} title="Toggle 3D map"
+            className={`rounded-lg px-3 py-2 text-sm font-semibold transition 
+            ${threeD 
+              ? mapStyle === "hybrid"
+                ? "bg-hybrid-purple text-white" 
+                : mapStyle === "street"
+                  ? "bg-blue text-white"
+                  : "bg-green text-white"
+              : "hover:bg-black/10"}`}>
+            {threeD ? "2D" : "3D"}
+          </button> */}
+
+        </div>
+
         <div className="absolute right-4 top-4 z-[1000] flex items-center gap-2">
           
           <button
             type="button"
-            onClick={() => setMapStyle(nextMapStyle.id)}
-            title={`Switch to ${nextMapStyle.label.toLowerCase()} map`}
-            aria-label={`Switch to ${nextMapStyle.label.toLowerCase()} map`}
+            onClick={mapStyles}
+            title="Change map style"
             className={`flex h-11 items-center gap-1.5 rounded-xl border border-white/10 
               px-3 text-sm font-semibold shadow-lg backdrop-blur transition hover:-translate-y-px active:scale-90
               hover:glass focus-visible:outline-none ${controlSurface}
             `}
           >
-            <NextMapStyleIcon className="text-lg" aria-hidden="true" />
-            <span>{nextMapStyle.label}</span>
+            {mapStyle === "street" ? (
+              <MdMap className="text-lg" />
+            ) : mapStyle === "satellite" ? (
+              <MdSatelliteAlt className="text-lg" />
+            ) : (
+              <IoLayers className="text-lg" />
+            )}
+            <span>{mapStyle === "street" ? "Satellite" : mapStyle === "satellite" ? "Hybrid" : "Street"}</span>
           </button>
 
           <button type="button" onClick={() => {
@@ -2437,15 +2438,14 @@ export default function App() {
             }
           }}
             aria-pressed={threeD} title="Toggle 3D map"
-            className={`flex h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold shadow-lg backdrop-blur transition hover:-translate-y-px active:scale-90 ${
-              threeD
-                ? darkMode && mapStyle === "hybrid"
-                  ? "border-hybrid-purple bg-hybrid-purple text-white hover:bg-hybrid-purple-dark"
-                  : darkMode && mapStyle === "street"
-                    ? "border-blue bg-blue text-white hover:bg-blue-dark"
-                    : "border-green bg-green text-white hover:bg-green-dark"
-                : `border-white/10 hover:glass ${controlSurface}`
-            }`}>
+            className={`flex h-11 items-center gap-1.5 rounded-xl border border-white/10 px-3 text-sm font-semibold shadow-lg backdrop-blur transition hover:-translate-y-px active:scale-90 hover:glass focus-visible:outline-none ${controlSurface} 
+            ${threeD 
+              ? mapStyle === "hybrid"
+                ? "bg-hybrid-purple text-white" 
+                : mapStyle === "street"
+                  ? "bg-blue text-white"
+                  : "bg-green text-white"
+              : "hover:bg-black/10"}`}>
             {threeD ? "2D" : "3D"}
           </button>
 

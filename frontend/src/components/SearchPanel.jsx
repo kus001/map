@@ -217,7 +217,6 @@ function LocationInput({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const suppressNextLookup = useRef(false);
-  const inputRef = useRef(null);
   const [moreLoading, setMoreLoading] = useState(false);
   const moreController = useRef(null);
   const recentLocations = [...new Set(recentSearches.map(search => recentField === "start" ? search.start : search.destination))]                                        
@@ -288,14 +287,6 @@ function LocationInput({
 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      // the text can also change without typing (shared links, saved places, swap):
-      // only suggest places to someone who is actually in this box
-      const typing = () => document.activeElement === inputRef.current;
-      if (!typing()) {
-        setSuggestions([]);
-        setOpen(false);
-        return;
-      }
       const proximity = biasRef.current ?? DEFAULT_BIAS;
       const biasParams = biasRef.current
         ? `&lat=${biasRef.current.lat}&lon=${biasRef.current.lon}` : "";
@@ -313,13 +304,13 @@ function LocationInput({
         if (controller.signal.aborted) return;
         const merged = mergeSuggestions(local, external);
         setSuggestions(merged);
-        setOpen(typing() && (merged.length > 0 || Boolean(MAPTILER_KEY)));
+        setOpen(merged.length > 0 || Boolean(MAPTILER_KEY));
         setActiveIndex(-1);
         locatePending(merged, controller.signal);
       } catch (lookupError) {
         if (lookupError.name !== "AbortError") {
           setSuggestions([]);
-          setOpen(typing() && Boolean(MAPTILER_KEY));
+          setOpen(Boolean(MAPTILER_KEY));
         }
       }
     }, 300);
@@ -419,8 +410,6 @@ function LocationInput({
       <div className="flex w-6 shrink-0 justify-center">{icon}</div>
 
       <input
-        ref={inputRef}
-        aria-label={placeholder}
         value={value}
         disabled={disabled}
         onChange={event => {
@@ -444,7 +433,7 @@ function LocationInput({
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         placeholder={placeholder}
         autoComplete="off"
-        className={`h-11 min-w-0 flex-1 rounded-xl border px-4 text-[15px] max-[760px]:text-base min-[761px]:@max-[295px]/sidebar:h-9 min-[761px]:@max-[295px]/sidebar:rounded-lg outline-none transition focus:ring-2 disabled:opacity-60 ${
+        className={`h-11 min-w-0 flex-1 rounded-xl border px-4 text-[15px] min-[761px]:@max-[295px]/sidebar:h-9 min-[761px]:@max-[295px]/sidebar:rounded-lg outline-none transition focus:ring-2 disabled:opacity-60 ${
           endAction ? "pr-12" : ""
         } ${
           darkMode
@@ -490,12 +479,18 @@ function LocationInput({
                 <span className="truncate">{location}</span>
               </button>
 
-              <button
-                type="button"
-                aria-label={favLocations.some(item => item.address === location)
-                  ? "Remove from saved places" : "Save place"}
-                aria-pressed={favLocations.some(item => item.address === location)}
-                className={`p-1 ${
+              <IoStar 
+                // dont let search menu close before the star is clickeddd
+                onMouseDown={e => e.preventDefault()} // fixed for the weird ahh bug that doesn't let you select fav places when menu open
+                onClick={() => {
+                  setFavLocations(current =>  
+                    current.some(item => item.address === location) // check if location is alr there
+                      ? current.filter(item => item.address !== location)
+                      : [...current, {name: location, address: location}]
+                  );
+                }}
+
+                className={`cursor-pointer ${ 
                   darkMode
                     ? favLocations.some(item => item.address === location)
                       ? "text-yellow-400"
@@ -503,19 +498,8 @@ function LocationInput({
                     : favLocations.some(item => item.address === location)
                       ? "text-green"
                       : "text-green/30"
-                }`}
-                // keeps the menu open while the star is clicked
-                onMouseDown={event => event.preventDefault()}
-                onClick={() => {
-                  setFavLocations(current =>
-                    current.some(item => item.address === location)
-                      ? current.filter(item => item.address !== location)
-                      : [...current, {name: location, address: location}]
-                  );
-                }}
-              >
-                <IoStar aria-hidden="true" />
-              </button>
+                }`}   
+              />
 
               <button 
                 className="ml-auto p-1.5 text-red-400 transition hover:text-red-700 active:scale-90" 
@@ -538,7 +522,7 @@ function LocationInput({
                 darkMode ? "border-button/40" : "border-button-light/50"
               } ${index === activeIndex ? "bg-green/20" : "hover:bg-green/10"}`}
             >
-              <PiMapPinFill className={`mt-0.5 shrink-0 ${darkMode ? "text-green-light" : "text-green"}`} />
+              <PiMapPinFill className="mt-0.5 shrink-0 text-green" />
 
               <span className="min-w-0 flex-1">
                 <span
@@ -646,7 +630,7 @@ export default function SearchPanel({
                   ? mapStyle === "hybrid" 
                     ? "text-hybrid-purple-light" 
                     : mapStyle === "satellite"
-                      ? "text-green-light"
+                      ? "text-green"
                       : "text-blue-light" 
                     : "text-green"
               }`}
@@ -672,7 +656,7 @@ export default function SearchPanel({
                     ? mapStyle === "hybrid"
                       ? "border-button bg-hybrid-charcoal text-hybrid-purple-light hover:border-hybrid-purple hover:bg-hybrid-purple/15"
                       : mapStyle === "satellite"
-                        ? "border-button bg-charcoal text-green-light hover:border-green hover:bg-green/15"
+                        ? "border-button bg-charcoal text-green hover:border-green hover:bg-green/15"
                         : "border-button bg-charcoal text-blue-light hover:border-blue hover:bg-blue/15"
                     : "border-button-light bg-white text-green-dark hover:border-green hover:bg-green/10"
               }`}
@@ -704,7 +688,7 @@ export default function SearchPanel({
                   ? mapStyle === "hybrid" 
                     ? "text-hybrid-purple-light" 
                     : mapStyle === "satellite"
-                      ? "text-green-light"
+                      ? "text-green"
                       : "text-blue-light" 
                     : "text-green"
               }`}
@@ -747,7 +731,7 @@ export default function SearchPanel({
                     : "border-button-light text-charcoal hover:bg-green/10"
                 }`}
               >
-                <PiMapPinFill className={`mt-0.5 shrink-0 ${darkMode ? "text-green-light" : "text-green"}`} />
+                <PiMapPinFill className="mt-0.5 shrink-0 text-green" />
                 <span className="min-w-0 flex-1">{option.label}</span>
               </button>
             ))}
@@ -757,20 +741,18 @@ export default function SearchPanel({
 
       <div className="mt-2 flex items-center justify-between gap-3">
         <span
-          className={`text-[10px] max-[760px]:text-xs ${
+          className={`text-[10px] whitespace-pre-line ${
             darkMode ? "text-darkmode-gray/70" : "text-button-darkest"
           }`}
         >
-          Tip: <span className="max-[760px]:hidden">right-click</span>
-          <span className="hidden max-[760px]:inline">press and hold</span> the map to set your start or destination.
+          Tip: right-click to set your start or destination.
         </span>
 
         <button
           type="button"
           onClick={onSwap}
           title="Swap locations"
-          aria-label="Swap locations"
-          className={`flex h-8 w-8 max-[760px]:size-10 shrink-0 items-center justify-center rounded-lg text-base transition min-[761px]:@max-[295px]/sidebar:h-7 min-[761px]:@max-[295px]/sidebar:w-7 hover:text-white disabled:opacity-50  ${
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base transition min-[761px]:@max-[295px]/sidebar:h-7 min-[761px]:@max-[295px]/sidebar:w-7 hover:text-white disabled:opacity-50  ${
             darkMode
               ? mapStyle === "hybrid"
                 ? "bg-hybrid-charcoal-light hover:bg-hybrid-purple text-darkmode-gray"
@@ -795,8 +777,6 @@ export default function SearchPanel({
             darkMode={darkMode}
             onClick={() => onModeChange(id)}
             title={label}
-            aria-label={label}
-            aria-pressed={mode === id}
             className="h-10 px-2 min-[761px]:@max-[295px]/sidebar:h-9"
           >
             <Icon className="text-lg" />
@@ -834,7 +814,7 @@ export default function SearchPanel({
                   <option value="chademo">CHAdeMO</option><option value="tesla">Tesla</option>
                 </select>
               </label>
-              <p className="col-span-2 text-[10px] opacity-70">Approximate EV model; check actual battery/plug compatibility.</p>
+              <p className="col-span-2 text-[10px] opacity-70">Approximate EV model; check actual battery/plug compatibility. Requires server TOMTOM_API_KEY.</p>
             </div>
           )}
         </div>
@@ -847,9 +827,9 @@ export default function SearchPanel({
               type="button"
               key={option.id}
               disabled={loading}
-              aria-pressed={cyclingType === option.id}
+              mapStyle={mapStyle}
               onClick={() => onCyclingTypeChange(option.id)}
-              className={`h-10 whitespace-nowrap min-w-0 rounded-lg border px-1 text-center min-[761px]:@max-[295px]/sidebar:h-9 min-[761px]:@max-[295px]/sidebar:text-[13px] text-[14px] font-normal transition disabled:opacity-50 ${
+              className={`h-10 whitespace-nowarp min-w-0 rounded-lg border px-1 text-center min-[761px]:@max-[295px]/sidebar:h-9 min-[761px]:@max-[295px]/sidebar:text-[13px] text-[14px] font-normal transition disabled:opacity-50 ${
                 cyclingType === option.id
                   ? darkMode
                     ? mapStyle === "hybrid"
@@ -862,7 +842,7 @@ export default function SearchPanel({
                     ? mapStyle === "hybrid"
                       ? "border-button bg-hybrid-charcoal-light text-darkmode-gray hover:bg-hybrid-purple/10 hover:border-hybrid-purple/50 hover:text-hybrid-purple active:bg-hybrid-purple/20"
                       : mapStyle === "satellite"
-                        ? "border-button bg-charcoal-light text-darkmode-gray hover:bg-green/10 hover:border-green/50 hover:text-green-light active:bg-green/20"
+                        ? "border-button bg-charcoal-light text-darkmode-gray hover:bg-green/10 hover:border-green/50 hover:text-green active:bg-green/20"
                         : "border-button bg-charcoal-light text-darkmode-gray hover:bg-blue/10 hover:border-blue/50 hover:text-blue active:bg-blue/20"
                     : "border-button-light bg-white text-charcoal hover:bg-green/10 active:bg-green/20"
               }`}
@@ -930,8 +910,10 @@ export default function SearchPanel({
         onClick={() => onSearch()}
         darkMode={darkMode}
         mapStyle={mapStyle}
-        active
-        className="mt-2.5 h-11 w-full active:scale-[0.99] min-[761px]:@max-[295px]/sidebar:h-9 min-[761px]:@max-[295px]/sidebar:text-sm">
+        className={`mt-2.5 h-11 w-full shadow-md active:scale-[0.99] min-[761px]:@max-[295px]/sidebar:h-9 min-[761px]:@max-[295px]/sidebar:text-sm
+        ${darkMode 
+          ? mapStyle === "hybrid" ? "border-hybrid-charcoal bg-hybrid-charcoal-dark active:bg-hybrid-purple-dark/50" : "border-blue bg-blue active:bg-blue-dark" : "border-green bg-green active:bg-green-dark"
+        }`}>
         {loading
           ? "Finding route..."
           : mode === "transit" && timingMode === "scheduled"
@@ -948,15 +930,10 @@ export default function SearchPanel({
             : "bg-charcoal-light text-darkmode-gray"
           : "bg-green-light/40 text-charcoal border border-green/20"
       }`}>
-          <summary className="flex cursor-pointer justify-between items-center gap-2 text-base">
+          <summary className="flex cursor-pointer justify-between items-center gap-2 text-md">
             Saved Places
             <GoChevronRight className="group-open:rotate-90 duration-50"/>
           </summary>
-          {favLocations.length === 0 && (
-            <p className="mt-2 px-1 text-xs opacity-80">
-              No saved places yet. Tap the star beside a recent search to keep it here.
-            </p>
-          )}
           {favLocations.map((location, index) => (
             <div key={index} className={`flex items-center justify-between rounded-lg px-3 py-2 mt-2 ${
               darkMode
@@ -971,7 +948,6 @@ export default function SearchPanel({
 
               <input 
                 className="bg-black/10 border border-white/5 rounded-md px-2 py-1 -ml-1.5 text-sm"
-                aria-label="Saved place name"
                 value={(location.name)}
                 onChange={e => {
                   const name = e.target.value;
@@ -1002,7 +978,7 @@ export default function SearchPanel({
                 Go
               </button>
 
-              <button type="button" aria-label={`Remove ${location.name} from saved places`} className="ml-1.5" onClick={() => {
+              <button type="button" className="ml-1.5" onClick={() => {
                 setFavLocations(current => 
                   current.filter(item => item.address !== location.address)
                 );

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useState } from "react";
 import { BsPersonWalking } from "react-icons/bs";
 import { IoMdBicycle } from "react-icons/io";
 import { IoCarOutline, IoTimeOutline } from "react-icons/io5";
@@ -271,6 +271,29 @@ function transferCount(route) {
   return Math.max(0, legs - 1);
 }
 
+const NOTHING_PASSED = {};
+
+function passedStopsKey(step, index) {
+  return `${step.trip_id || "leg"}:${index}`;
+}
+
+// returns the same object when nothing new was passed, so it is safe to call while rendering
+function latchPassedStops(latch, route, steps, navigationInfo) {
+  const currentIndex = navigationInfo?.current_step_index;
+  if (currentIndex == null) return latch;
+  let next = latch;
+  steps.forEach((step, index) => {
+    const total = step?.stop_list?.length || 0;
+    if (!total || index > currentIndex) return;
+    const count = index < currentIndex
+      ? total
+      : passedTransitStops(route, step, navigationInfo.route_index);
+    const key = passedStopsKey(step, index);
+    if (count > (next[key] || 0)) next = { ...next, [key]: count };
+  });
+  return next;
+}
+
 export default function RoutePanel({
   data,
   selectedRoute,
@@ -284,6 +307,7 @@ export default function RoutePanel({
   displayedMode,
   navigationActive = false,
   navOnly = false,
+  panelRef = null,
   navigationInfo = null,
   navigationAccuracy = null,
   navigationSpeedMps = null,
@@ -295,13 +319,23 @@ export default function RoutePanel({
   timingMode,
 }) {
   // stops already crossed off per transit leg; only ever grows while navigating, so GPS jitter can't un-cross one
-  const passedLatch = useRef({});
+  const [passedLatch, setPassedLatch] = useState(NOTHING_PASSED);
   const mode = displayedMode || data?.mode || "driving";
-  
+  const activeRoute =
+    selectedRoute ||
+    data?.routes?.find(route => route.route_number === selectedRouteNumber) ||
+    data?.routes?.[0];
+  const steps = activeRoute?.steps || activeRoute?.stops || [];
+  const nextLatch = navigationActive
+    ? latchPassedStops(passedLatch, activeRoute, steps, navigationInfo)
+    : NOTHING_PASSED;
+  if (nextLatch !== passedLatch) {
+    setPassedLatch(nextLatch);
+  }
 
   if (!data?.routes?.length) {
     return (
-      <div className={`min-h-0 flex-1 max-[760px]:flex-none px-5 py-3 ${
+      <div ref={panelRef} className={`min-h-0 flex-1 max-[760px]:flex-none px-5 py-3 ${
         !error && status === "Enter a starting point and destination."
           ? "max-[760px]:hidden"
           : ""
@@ -310,8 +344,8 @@ export default function RoutePanel({
           className={`rounded-xl border p-3 text-sm min-[761px]:@max-[295px]/sidebar:h-9 min-[761px]:@max-[295px]/sidebar:p-2.5 min-[761px]:@max-[295px]/sidebar:text-xs ${
             error
               ? darkMode 
-                ? "bg-button-500/70 bg-red-950/30 text-red-300"
-                : "border-red-300 bg-red-75 text-red-700"
+                ? "border-red-400/50 bg-red-950/30 text-red-300"
+                : "border-red-300 bg-red-50 text-red-700"
               : darkMode
                 ? mapStyle === "hybrid"
                   ? "border-hybrid-purple bg-hybrid-charcoal-light text-darkmode-gray"
@@ -329,31 +363,15 @@ export default function RoutePanel({
 
   const modeInfo = MODE_INFO[mode] || MODE_INFO.driving;
   const ModeIcon = modeInfo.Icon;
-  const activeRoute =
-    selectedRoute ||
-    data.routes.find(route => route.route_number === selectedRouteNumber) ||
-    data.routes[0];
-  const steps = activeRoute?.steps || activeRoute?.stops || [];
-  if (!navigationActive) {
-    passedLatch.current = {};
-  }
-  const passedStopsFor = (step, index) => {
-    const total = step?.stop_list?.length || 0;
-    const currentIndex = navigationInfo?.current_step_index;
-    if (!navigationActive || !total || currentIndex == null) {
-      return 0;
-    }
-    let count = 0;
-    if (index < currentIndex) {
-      count = total;
-    } else if (index === currentIndex) {
-      count = passedTransitStops(activeRoute, step, navigationInfo.route_index);
-    }
-    const key = `${step.trip_id || "leg"}:${index}`;
-    const kept = Math.max(passedLatch.current[key] || 0, count);
-    passedLatch.current[key] = kept;
-    return kept;
-  };
+  const passedStopsFor = (step, index) =>
+    navigationActive && navigationInfo?.current_step_index != null
+      ? nextLatch[passedStopsKey(step, index)] || 0
+      : 0;
+  const darkAccent = mapStyle === "hybrid"
+    ? "text-hybrid-purple-light"
+    : mapStyle === "satellite"
+      ? "text-green-light"
+      : "text-blue-light";
   const alerts = data?.alerts ?? [];
   const arrivalLabel = route => {
     if (route.arrival_estimate_datetime) {
@@ -478,7 +496,7 @@ export default function RoutePanel({
   }
 
   return (
-    <div className="map-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 max-[760px]:flex-none max-[760px]:overflow-visible min-[761px]:@max-[295px]/sidebar:h-9 min-[761px]:@max-[295px]/sidebar:text-sm">
+    <div ref={panelRef} className="map-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-3 max-[760px]:flex-none max-[760px]:overflow-visible min-[761px]:@max-[295px]/sidebar:h-9 min-[761px]:@max-[295px]/sidebar:text-sm">
       <div
         className={`mb-3 rounded-xl border px-3 py-2.5 text-xs ${
           error
@@ -636,7 +654,7 @@ export default function RoutePanel({
                           label.includes("TRANSFER") && !label.includes("LEAST")
                             ? darkMode ? "text-amber-300" : "text-amber-700"
                             : darkMode
-                              ? "text-hybrid-purple-light"
+                              ? darkAccent
                               : "text-green"
                         }`}
                       >
@@ -701,7 +719,7 @@ export default function RoutePanel({
                   {mode === "transit" && transitSummary.length > 0 && (
                     <div
                       className={`mt-2 text-xs font-semibold leading-5 ${
-                        darkMode ? "text-blue-light" : "text-green-dark"
+                        darkMode ? darkAccent : "text-green-dark"
                       }`}
                     >
                       {transitSummary.map((leg, index) => (
@@ -767,7 +785,7 @@ export default function RoutePanel({
               onClick={navigationActive ? onStopNavigation : onStartNavigation}
               title={navigationActive ? "Stop navigation" : "Start navigation"}
               aria-label={navigationActive ? "Stop navigation" : "Start navigation"}
-              className={`flex h-8 items-center flex-1 justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${
+              className={`flex h-8 max-[760px]:h-10 items-center flex-1 justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${
                 navigationActive
                   ? darkMode 
                     ? mapStyle === "hybrid"
@@ -794,7 +812,7 @@ export default function RoutePanel({
             onClick={onClearRoute}
             title="Clear route and start over"
             aria-label="Clear route"
-            className={`flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition hover:opacity-80 ${
+            className={`flex h-8 max-[760px]:h-10 max-[760px]:px-3 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition hover:opacity-80 ${
                 darkMode
                   ? mapStyle === "hybrid"
                     ? "border-button bg-hybrid-charcoal-light text-hybrid-purple-light hover:border-hybrid-purple hover:bg-hybrid-purple/15"
@@ -811,7 +829,7 @@ export default function RoutePanel({
             onClick={onShareRoute}
             title="Copy shareable route link"
             aria-label="Copy shareable route link"
-            className={`flex size-8 items-center justify-center rounded-lg border text-sm transition ${
+            className={`flex size-8 max-[760px]:size-10 items-center justify-center rounded-lg border text-sm transition ${
                   darkMode
                     ? mapStyle === "hybrid"
                       ? "border-button bg-hybrid-charcoal-light text-hybrid-purple-light hover:border-hybrid-purple hover:bg-hybrid-purple/15"
@@ -955,7 +973,7 @@ export default function RoutePanel({
                               canFocusDirection
                                 ? darkMode
                                   ? mapStyle === "hybrid"
-                                    ? "hover:bg-purple/10"
+                                    ? "hover:bg-hybrid-purple/10"
                                     : mapStyle === "satellite"
                                       ? "hover:bg-green/10"
                                       : "hover:bg-blue/10"

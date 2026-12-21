@@ -7,16 +7,16 @@
   --color-button-darkest: #565656;
   --color-green-lighter: #B2C6B2;
   --color-green-light: #8fa88f;
-  --color-green: #5c7961;
+  --color-green: #66856b;
   --color-green-dark: #526f57;
   --color-blue-lighter: #A0BED8;
   --color-blue-light: #7EA5C8;
-  --color-blue: #50769a;
+  --color-blue: #5D85AB;
   --color-blue-dark: #476A8C;
   --color-darkmode-gray: #d0d8d1;
   --color-charcoal: #2B353C;
   --color-charcoal-light: #35424A;
-  --color-hybrid-purple: #8466aa;
+  --color-hybrid-purple: #9377B5;
   --color-hybrid-purple-dark: #755A9A;
   --color-hybrid-purple-light: #C2A9DF;
   --color-hybrid-charcoal: #30313D;
@@ -45,15 +45,6 @@ input {
 
 button {
   cursor: pointer;
-}
-
-button:focus-visible,
-a:focus-visible,
-summary:focus-visible,
-select:focus-visible,
-input[type="checkbox"]:focus-visible {
-  outline: 2px solid #3b82f6;
-  outline-offset: 2px;
 }
 
 @utility glass {
@@ -261,7 +252,7 @@ input[type="checkbox"]:focus-visible {
 /* globe background colour logic HEREEE */
 .km-3d-dark .km-3d-globe {
   background-image: none;
-  background-color: #17212c;
+  background-color: "#17212c";
 }
 
 .km-3d-map .maplibregl-canvas-container,

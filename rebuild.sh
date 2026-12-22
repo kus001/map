@@ -16,6 +16,18 @@ echo "Pulling new code..."
 git fetch origin
 git reset --hard origin/main
 
+echo "Stopping Python server..."
+
+PID=$(pgrep -f "[p]ython3 main.py" | head -n 1)
+
+if [ -n "$PID" ]; then
+    ps -p "$PID" -o pid,%mem,args
+    kill "$PID"
+    sleep 1
+else
+    echo "No main.py process found."
+fi
+
 echo
 echo "Building frontend..."
 
@@ -28,18 +40,6 @@ echo "Restarting PM2..."
 
 pm2 startOrRestart ecosystem.config.cjs
 cd ..
-
-echo "Stopping Python server..."
-
-PID=$(pgrep -f "[p]ython3 main.py" | head -n 1)
-
-if [ -n "$PID" ]; then
-    ps -p "$PID" -o pid,%mem,args
-    kill "$PID"
-    sleep 1
-else
-    echo "No main.py process found."
-fi
 
 echo
 echo "Starting Python..."

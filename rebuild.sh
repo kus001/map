@@ -34,6 +34,7 @@ fi
 echo
 echo "Pulling new code..."
 
+git rm --cached transit_data/*.pkl
 git pull --ff-only
 
 echo

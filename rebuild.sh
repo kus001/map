@@ -2,15 +2,6 @@
 
 set -e
 
-# {
-#     echo
-#     echo "Starting local osrm..."
-#     docker start osrm-foot
-# } || {
-#     echo "\e[1;31mFAILED. Perhaps there's no local osrm-food process?\e[0m"
-#     echo "Continuing to rebuild"
-# }
-
 echo
 echo "Starting rebuild!!"
 
@@ -19,23 +10,11 @@ export NVM_DIR="/root/.nvm"
 
 cd ~/map || exit 1
 
-echo "Stopping Python server..."
-
-PID=$(pgrep -f "python3 main.py" | head -n 1)
-
-if [ -n "$PID" ]; then
-    ps -p "$PID" -o pid,%mem,args
-    kill "$PID"
-    sleep 1
-else
-    echo "No main.py process found."
-fi
-
 echo
 echo "Pulling new code..."
 
-git rm --cached transit_data/*.pkl
-git pull --ff-only
+git fetch origin
+git reset --hard origin/main
 
 echo
 echo "Building frontend..."
@@ -49,6 +28,18 @@ echo "Restarting PM2..."
 
 pm2 startOrRestart ecosystem.config.cjs
 cd ..
+
+echo "Stopping Python server..."
+
+PID=$(pgrep -f "[p]ython3 main.py" | head -n 1)
+
+if [ -n "$PID" ]; then
+    ps -p "$PID" -o pid,%mem,args
+    kill "$PID"
+    sleep 1
+else
+    echo "No main.py process found."
+fi
 
 echo
 echo "Starting Python..."

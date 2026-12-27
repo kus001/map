@@ -940,11 +940,15 @@ export default function SearchPanel({
                 ? mapStyle === "hybrid"
                   ? "border-button bg-hybrid-charcoal text-darkmode-gray"
                   : "border-button bg-charcoal text-darkmode-gray"
-                : "border-button-light bg-green-dark/35 text-charcoal-light"
+                : "border-green/20 text-charcoal"
             }`}>
 
               <input 
-                className="min-w-0 flex-1 bg-black/10 border border-white/5 rounded-md px-2 py-1 -ml-1.5 text-sm"
+                className={`min-w-0 flex-1 bg-black/10 border border-white/5 rounded-md px-2 py-1 -ml-1.5 text-sm ${
+                  darkMode
+                    ? "bg-black/10 border-white/10" 
+                    : "bg-white border-green/25"
+                }`}
                 value={(location.name)}
                 onChange={e => {
                   const name = e.target.value;

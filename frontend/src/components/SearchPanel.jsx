@@ -934,6 +934,12 @@ export default function SearchPanel({
             Saved Places
             <GoChevronRight className="group-open:rotate-90 duration-50"/>
           </summary>
+          {/* this is only if no saved locations ykyk */}
+          {favLocations.length === 0 && (
+            <p>
+              No saved locations yet.
+            </p>
+          )}
           {favLocations.map((location, index) => (
             <div key={index} className={`flex items-center justify-between rounded-lg px-3 py-2 mt-2 ${
               darkMode

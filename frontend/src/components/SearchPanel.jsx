@@ -942,12 +942,9 @@ export default function SearchPanel({
                   : "border-button bg-charcoal text-darkmode-gray"
                 : "border-button-light bg-green-dark/35 text-charcoal-light"
             }`}>
-              {/* <button type="button" className="text-sm" onClick={() => setDestination(location.address)}>
-                {location.name}
-              </button> */}
 
               <input 
-                className="bg-black/10 border border-white/5 rounded-md px-2 py-1 -ml-1.5 text-sm"
+                className="min-w-0 flex-1 bg-black/10 border border-white/5 rounded-md px-2 py-1 -ml-1.5 text-sm"
                 value={(location.name)}
                 onChange={e => {
                   const name = e.target.value;

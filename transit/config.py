@@ -15,30 +15,29 @@ ORS_API_KEY = os.getenv("API")
 ORS_WALKING_URL = (
     "https://api.heigit.org/openrouteservice/v2/directions/foot-walking"
 )
+
 # Set MAP_LOCAL_OSRM_URL to an empty string to turn it off.
 LOCAL_OSRM_WALK_URL = os.getenv(
     "MAP_LOCAL_OSRM_URL", "https://host-transit-page.hackclub.app/route/v1/foot/"
 ).strip().rstrip("/")
-# The local extract only covers this box: (west, south, east, north).
-LOCAL_OSRM_BBOX = (-82.3694723, 42.7787658, -76.1642432, 44.461654)
 
-# After a connection failure, skip the local server for this many seconds.
+# The local extract only covers this box: (west, south, east, north). If you are running your own server set this to your server's bounds
+LOCAL_OSRM_BBOX = (-82.3694723, 42.7787658, -76.1642432, 44.461654)
 LOCAL_OSRM_COOLDOWN_SECONDS = 30.0
-# Walking transfers between rides (ride -> walk -> ride). Ordinary stops within this many
-# metres (straight line) get a transfer link; see transit/walk_links.py. Walking between two
-# separate bus stops is rarely worth it, so this is small; stations, terminals and GO stops
-# reach much further (INTERCHANGE_WALK_* below). 0 turns the ordinary links off.
+
+# Walking transfers between rides (ride -> walk -> ride). Ordinary stops within this many metres (straight line) get a transfer link.
+# Since walking between two separate bus stops is rarely worth it, so this should normally be small. Unfortunately this also adds a lot
+# of time to the server's search since it adds another exponential factor :(
 TRANSFER_WALK_RADIUS_M = max(0.0, float(os.getenv("TRANSIT_TRANSFER_WALK_M", "250")))
-# Each stop keeps its nearest few candidates only, which bounds memory and search work.
 TRANSFER_WALK_MAX_LINKS = max(0, int(os.getenv("TRANSIT_TRANSFER_WALK_LINKS", "12")))
-# Streets rarely run straight, so estimated walking distance = straight line x this.
+# Estimated walking distance = straight line x this:
 TRANSFER_WALK_DETOUR = float(os.getenv("TRANSIT_TRANSFER_WALK_DETOUR", "1.3"))
-# Closer pairs than this are the same stop for practical purposes.
+# Closer pairs than this are the same stop for practical purposes:
 TRANSFER_WALK_MIN_M = 1.0
 # Real walking times from the local OSRM (python -m transit.walk_links) replace the straight-line
-# estimate. A transfer that really takes longer than this many minutes (a highway or river in
-# the way) is dropped.
+# estimate. A transfer that really takes longer than this many minutes (a highway or river in the way) is dropped.
 TRANSFER_WALK_MAX_MIN = float(os.getenv("TRANSIT_TRANSFER_WALK_MAX_MIN", "10"))
+
 # Stations, terminals and GO stops are worth a longer walk they get their own link slots, a wider radius and a
 # higher time cap, so busy bus stops nearby can't crowd them out. Radius 0 turns this off.
 INTERCHANGE_WALK_RADIUS_M = max(0.0, float(os.getenv("TRANSIT_INTERCHANGE_WALK_M", "1000")))

@@ -936,7 +936,7 @@ export default function SearchPanel({
           </summary>
           {/* this is only if no saved locations ykyk */}
           {favLocations.length === 0 && (
-            <p>
+            <p className="mt-2 text-xs opacity-70">
               No saved locations yet.
             </p>
           )}

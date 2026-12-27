@@ -979,7 +979,7 @@ export default function SearchPanel({
                 Go
               </button>
 
-              <button type="button" className="ml-1.5" onClick={() => {
+              <button type="button" className="ml-2 -mr-1" onClick={() => { // gotta center the starr
                 setFavLocations(current => 
                   current.filter(item => item.address !== location.address)
                 );

@@ -115,6 +115,24 @@ all you have to do is **run the following** `git clone https://github.com/kus001
 
 <div align="center">
 
+#### Saving your locations
+
+</div>
+
+You are now able to store your location on kmaps!!
+
+To save your locations, all you have to do is enter your location and run the route. Afterwards, you click back into the destination field and then you will see a yellow star.
+
+Now, you know how this goes... simply click the star and then that location will be stored in the `Saved Locations` dropdown menu!!!
+
+![saved location example](image-1.png) 
+
+This is where your saved locations are stored. Your are also able to rename these locations by simply clicking on the name and typing your new name of the location. Take a look at home for example!!
+
+![saved location storage](image-2.png)
+
+<div align="center">
+
 ## NOTES
 
 </div>
